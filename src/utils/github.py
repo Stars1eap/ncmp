@@ -15,8 +15,10 @@ class GitHubService:
         self.logger = logger
         self.api_base = "https://api.github.com"
         self.token = os.environ.get("GH_TOKEN")
-        self.repo_owner = os.environ.get("GH_REPO").split("/")[0]
-        self.repo_name = os.environ.get("GH_REPO", "").split("/")[-1]
+        repo = os.environ.get("GH_REPO", "")
+        parts = repo.split("/")
+        self.repo_owner = parts[0] if len(parts) == 2 else ""
+        self.repo_name = parts[1] if len(parts) == 2 else ""
         
         if not self.token:
             raise ValueError("GitHub Token未设置，无法更新Secrets")
@@ -33,7 +35,7 @@ class GitHubService:
         """获取仓库的公钥，用于加密secrets"""
         try:
             url = f"{self.api_base}/repos/{self.repo_owner}/{self.repo_name}/actions/secrets/public-key"
-            response = requests.get(url, headers=self.headers)
+            response = requests.get(url, headers=self.headers, timeout=20)
             
             if response.status_code != 200:
                 self.logger.error(f"获取公钥失败: {response.status_code} - {response.text}")
@@ -87,7 +89,7 @@ class GitHubService:
                 "key_id": encrypted_data["key_id"]
             }
             
-            response = requests.put(url, headers=self.headers, json=payload)
+            response = requests.put(url, headers=self.headers, json=payload, timeout=20)
             
             if response.status_code not in (201, 204):
                 self.logger.error(f"更新secret '{secret_name}'失败: {response.status_code} - {response.text}")

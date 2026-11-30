@@ -21,8 +21,8 @@ def test_config():
         
         # 打印配置信息（隐藏敏感信息）
         print("\n当前配置信息:")
-        print(f"  MUSIC_U: {config.get('Cookie_MUSIC_U')[:20]}...（已隐藏）")
-        print(f"  __csrf: {config.get('Cookie___csrf')}")
+        print("  MUSIC_U: 已配置（已隐藏）")
+        print("  __csrf: 已配置（已隐藏）")
         print(f"  通知邮箱: {config.get('notify_email')}")
         print(f"  SMTP服务器: {config.get('smtp_server')}:{config.get('smtp_port')}")
         print(f"  等待时间: {config.get('wait_time_min')}~{config.get('wait_time_max')}秒")
@@ -115,4 +115,4 @@ def main():
     return True
 
 if __name__ == "__main__":
-    main() 
+    main()

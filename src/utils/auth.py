@@ -4,7 +4,7 @@ from ..utils.logger import Logger
 
 try:
     from pyncm.apis.login import LoginViaCellphone
-    from pyncm import GetCurrentSession, DumpSessionAsString
+    from pyncm import GetCurrentSession
     PYNCM_AVAILABLE = True
 except ImportError:
     PYNCM_AVAILABLE = False
@@ -79,11 +79,10 @@ class AuthService:
             }
             
             self.logger.info("登录成功并获取Cookie")
-            self.logger.debug(f"成功获取MUSIC_U: {music_u_cookie[:10]}... 和 __csrf: {csrf_cookie}")
+            self.logger.debug("成功获取 MUSIC_U 和 __csrf")
             
             # 记录会话信息（可选，用于调试）
-            session_string = DumpSessionAsString(session)
-            self.logger.debug(f"会话信息: {session_string[:50]}...")
+            self.logger.debug("pyncm 会话已建立")
             
             return True, cookie_dict
             

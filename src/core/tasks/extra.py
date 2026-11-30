@@ -1,6 +1,5 @@
 import json
 import random
-import time
 from typing import Dict, List, Tuple
 
 from src.core.signer import Signer
@@ -17,7 +16,7 @@ class ExtraTask:
         }
         self.signer = Signer(session, "", logger, config)  # task_id 为空字符串，因为上报听歌不需要
 
-    def process_extra_tasks(self, task_id: str) -> None:
+    def process_extra_tasks(self, task_id: str, stop_requested=None) -> None:
         """处理额外的评分任务"""
         try:
             extra_tasks, completed_count = self._get_extra_tasks()
@@ -33,6 +32,9 @@ class ExtraTask:
                 self.logger.info(f"额外评定完成数: {completed_count}")
                 return
 
+            if self.config.get("randomize_work_order", True):
+                random.shuffle(extra_tasks)
+
             self.logger.info(f"发现 {len(extra_tasks)} 个待额外评定任务")
             
             # 记录本次成功评分的数量
@@ -43,6 +45,10 @@ class ExtraTask:
                 if success_count >= remaining_tasks:
                     self.logger.info(f"已完成 {success_count} 个额外评分任务，总计完成 {completed_count + success_count} 个")
                     break
+
+                if stop_requested and stop_requested():
+                    self.logger.info("本期积分已达到目标，停止额外评分")
+                    break
                     
                 try:
                     work_name = task['work']['name']
@@ -51,12 +57,6 @@ class ExtraTask:
                     success_count += 1
                     self.logger.info(f"成功完成第 {success_count}/{remaining_tasks} 个额外评分任务")
                     
-                    # 添加随机等待时间
-                    if success_count < remaining_tasks:  # 最后一个任务不需要等待
-                        delay = self.config.get_wait_time()
-                        self.logger.info(f"等待 {delay:.1f} 秒后继续...")
-                        time.sleep(delay)
-                        
                 except Exception as e:
                     self.logger.warning(f"处理歌曲 {task['work']['name']} 失败，尝试下一个: {str(e)}")
                     continue
@@ -75,7 +75,8 @@ class ExtraTask:
         try:
             response = self.session.get(
                 url=self.api["extra_list"],
-                headers={"Referer": "https://mp.music.163.com/"}
+                headers={"Referer": "https://mp.music.163.com/"},
+                timeout=float(self.config.get("request_timeout", 20)),
             ).json()
 
             if response["code"] != 200:
@@ -130,7 +131,8 @@ class ExtraTask:
             response = self.session.post(
                 url=f"{self.api['report_listen']}?csrf_token={csrf}",
                 data=params,
-                headers={"Referer": "https://mp.music.163.com/"}
+                headers={"Referer": "https://mp.music.163.com/"},
+                timeout=float(self.config.get("request_timeout", 20)),
             ).json()
 
             if response["code"] != 200:
