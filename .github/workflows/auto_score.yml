@@ -50,10 +50,10 @@ jobs:
         FULL_EXTRA_TASKS: ${{ secrets.FULL_EXTRA_TASKS }}
         TARGET_INTEGRAL: ${{ vars.TARGET_INTEGRAL || '350' }}
         NCMP_SCHEDULE_SEED: ${{ secrets.NCMP_SCHEDULE_SEED }}
-        ACTIVE_DAYS_MIN: ${{ vars.ACTIVE_DAYS_MIN || '19' }}
-        ACTIVE_DAYS_MAX: ${{ vars.ACTIVE_DAYS_MAX || '22' }}
+        EXPECTED_DAILY_INTEGRAL: ${{ vars.EXPECTED_DAILY_INTEGRAL || '23' }}
+        ACTIVE_DAYS_BUFFER_MAX: ${{ vars.ACTIVE_DAYS_BUFFER_MAX || '2' }}
         RUN_WINDOW_START_HOUR: ${{ vars.RUN_WINDOW_START_HOUR || '8' }}
-        RUN_WINDOW_END_HOUR: ${{ vars.RUN_WINDOW_END_HOUR || '10' }}
+        RUN_WINDOW_END_HOUR: ${{ vars.RUN_WINDOW_END_HOUR || '9' }}
         SCHEDULE_LATEST_START_HOUR: ${{ vars.SCHEDULE_LATEST_START_HOUR || '14' }}
         RANDOMIZE_WORK_ORDER: ${{ vars.RANDOMIZE_WORK_ORDER || 'true' }}
         SCORE_CHOICES: ${{ vars.SCORE_CHOICES || '3,4' }}

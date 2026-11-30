@@ -47,10 +47,10 @@ class Config:
             config["target_integral"] = int(target_integral)
         if schedule_seed := os.getenv("NCMP_SCHEDULE_SEED"):
             config["schedule_seed"] = schedule_seed
-        if active_days_min := os.getenv("ACTIVE_DAYS_MIN"):
-            config["active_days_min"] = int(active_days_min)
-        if active_days_max := os.getenv("ACTIVE_DAYS_MAX"):
-            config["active_days_max"] = int(active_days_max)
+        if expected_daily_integral := os.getenv("EXPECTED_DAILY_INTEGRAL"):
+            config["expected_daily_integral"] = int(expected_daily_integral)
+        if active_days_buffer_max := os.getenv("ACTIVE_DAYS_BUFFER_MAX"):
+            config["active_days_buffer_max"] = int(active_days_buffer_max)
         if run_window_start_hour := os.getenv("RUN_WINDOW_START_HOUR"):
             config["run_window_start_hour"] = int(run_window_start_hour)
         if run_window_end_hour := os.getenv("RUN_WINDOW_END_HOUR"):
@@ -122,10 +122,10 @@ class Config:
         config.setdefault("full_extra_tasks", False)
         config.setdefault("target_integral", 350)
         config.setdefault("schedule_seed", "ncmp-humanized-v1")
-        config.setdefault("active_days_min", 19)
-        config.setdefault("active_days_max", 22)
+        config.setdefault("expected_daily_integral", 23)
+        config.setdefault("active_days_buffer_max", 2)
         config.setdefault("run_window_start_hour", 8)
-        config.setdefault("run_window_end_hour", 10)
+        config.setdefault("run_window_end_hour", 9)
         config.setdefault("schedule_latest_start_hour", 14)
         config.setdefault("schedule_timezone", "Asia/Shanghai")
         if not config.get("legacy_score_mode"):

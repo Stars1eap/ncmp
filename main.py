@@ -60,6 +60,7 @@ def main():
         should_run, schedule_message = scheduler.should_run(
             plan,
             force=os.getenv("NCMP_FORCE_RUN", "").lower() in ("1", "true", "yes"),
+            current_integral=snapshot.total_integral,
         )
         logger.info(schedule_message)
         if not should_run:

@@ -28,10 +28,11 @@ class HumanScheduleTests(unittest.TestCase):
     def setUp(self):
         self.config = FakeConfig(
             schedule_seed="research-seed",
-            active_days_min=19,
-            active_days_max=22,
+            target_integral=350,
+            expected_daily_integral=23,
+            active_days_buffer_max=2,
             run_window_start_hour=8,
-            run_window_end_hour=10,
+            run_window_end_hour=9,
             schedule_latest_start_hour=14,
             schedule_timezone="Asia/Shanghai",
         )
@@ -44,13 +45,13 @@ class HumanScheduleTests(unittest.TestCase):
 
         self.assertEqual(first.active_dates, second.active_dates)
         self.assertEqual(first.active_minutes, second.active_minutes)
-        self.assertGreaterEqual(len(first.active_dates), 19)
-        self.assertLessEqual(len(first.active_dates), 22)
+        self.assertGreaterEqual(len(first.active_dates), 16)
+        self.assertLessEqual(len(first.active_dates), 18)
         for active_date in first.active_dates:
             self.assertGreaterEqual(active_date, current.start_date)
             self.assertLessEqual(active_date, current.end_date)
             self.assertGreaterEqual(first.active_minutes[active_date], 8 * 60)
-            self.assertLessEqual(first.active_minutes[active_date], 10 * 60)
+            self.assertLessEqual(first.active_minutes[active_date], 9 * 60)
 
     def test_different_periods_get_different_plans(self):
         first = self.schedule.build_plan(snapshot())
@@ -79,7 +80,18 @@ class HumanScheduleTests(unittest.TestCase):
             counts.add(len(plan.active_dates))
 
         self.assertGreater(len(counts), 1)
-        self.assertTrue(all(19 <= count <= 22 for count in counts))
+        self.assertTrue(all(16 <= count <= 18 for count in counts))
+
+    def test_active_dates_have_irregular_gaps(self):
+        plan = self.schedule.build_plan(snapshot())
+        active_dates = sorted(plan.active_dates)
+        gaps = [
+            (current - previous).days
+            for previous, current in zip(active_dates, active_dates[1:])
+        ]
+
+        self.assertTrue(all(1 <= gap <= 3 for gap in gaps))
+        self.assertGreater(len(set(gaps)), 1)
 
     def test_should_run_only_on_active_date_and_scheduled_time(self):
         plan = self.schedule.build_plan(snapshot())
@@ -90,7 +102,11 @@ class HumanScheduleTests(unittest.TestCase):
             + timedelta(minutes=scheduled_minute)
         )
 
-        should_run, _ = self.schedule.should_run(plan, active_time)
+        should_run, _ = self.schedule.should_run(
+            plan,
+            active_time,
+            current_integral=120,
+        )
         self.assertTrue(should_run)
 
         inactive_date = next(
@@ -103,21 +119,64 @@ class HumanScheduleTests(unittest.TestCase):
             datetime.min.time().replace(hour=9),
             tzinfo=self.schedule.timezone,
         )
-        should_run, _ = self.schedule.should_run(plan, inactive_time)
+        should_run, _ = self.schedule.should_run(
+            plan,
+            inactive_time,
+            current_integral=120,
+        )
         self.assertFalse(should_run)
 
         early_time = active_time - timedelta(minutes=1)
-        should_run, _ = self.schedule.should_run(plan, early_time)
+        should_run, _ = self.schedule.should_run(
+            plan,
+            early_time,
+            current_integral=120,
+        )
         self.assertFalse(should_run)
 
         late_time = active_time.replace(hour=15, minute=0)
-        should_run, _ = self.schedule.should_run(plan, late_time)
+        should_run, _ = self.schedule.should_run(
+            plan,
+            late_time,
+            current_integral=120,
+        )
         self.assertFalse(should_run)
+
+    def test_near_deadline_day_can_become_catchup_day(self):
+        plan = self.schedule.build_plan(snapshot())
+        late_cutoff = next(
+            plan.end_date - timedelta(days=days_from_end)
+            for days_from_end in range(1, 8)
+            if plan.end_date - timedelta(days=days_from_end) not in plan.active_dates
+        )
+        remaining_days = (plan.end_date - late_cutoff).days + 1
+        current_integral = (
+            self.schedule.target_integral
+            - (remaining_days - 1) * self.schedule.expected_daily_integral
+        )
+        catchup_time = datetime.combine(
+            late_cutoff,
+            time(hour=11),
+            tzinfo=self.schedule.timezone,
+        )
+        should_run, message = self.schedule.should_run(
+            plan,
+            catchup_time,
+            current_integral=current_integral,
+        )
+
+        self.assertTrue(should_run, message)
+        self.assertIn("补跑日", message)
 
     def test_force_run_bypasses_schedule(self):
         plan = self.schedule.build_plan(snapshot())
         inactive_time = datetime(2026, 11, 9, 1, 0, tzinfo=self.schedule.timezone)
-        should_run, _ = self.schedule.should_run(plan, inactive_time, force=True)
+        should_run, _ = self.schedule.should_run(
+            plan,
+            inactive_time,
+            force=True,
+            current_integral=120,
+        )
         self.assertTrue(should_run)
 
 

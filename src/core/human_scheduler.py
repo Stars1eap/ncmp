@@ -1,4 +1,5 @@
 import hashlib
+import math
 import random
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -23,12 +24,19 @@ class HumanSchedule:
     def __init__(self, config):
         self.config = config
         self.seed = str(config.get("schedule_seed", "ncmp-humanized-v1"))
-        self.min_active_days = max(1, int(config.get("active_days_min", 19)))
-        self.max_active_days = max(self.min_active_days, int(config.get("active_days_max", 22)))
+        self.target_integral = max(1, int(config.get("target_integral", 350)))
+        self.expected_daily_integral = max(
+            1,
+            int(config.get("expected_daily_integral", 23)),
+        )
+        self.active_days_buffer_max = max(
+            0,
+            int(config.get("active_days_buffer_max", 2)),
+        )
         self.window_start_hour = min(23, max(0, int(config.get("run_window_start_hour", 8))))
         self.window_end_hour = min(
             23,
-            max(self.window_start_hour, int(config.get("run_window_end_hour", 10))),
+            max(self.window_start_hour, int(config.get("run_window_end_hour", 9))),
         )
         self.latest_start_hour = min(
             23,
@@ -53,15 +61,15 @@ class HumanSchedule:
             raise ValueError("周期结束日期必须晚于开始日期")
 
         rng = self._rng(snapshot.period_key, "active-days")
-        upper_bound = min(self.max_active_days, total_days)
-        lower_bound = min(self.min_active_days, upper_bound)
-        active_count = rng.randint(lower_bound, upper_bound)
-
-        all_dates = [
-            snapshot.start_date + timedelta(days=offset)
-            for offset in range(total_days)
-        ]
-        active_dates = set(rng.sample(all_dates, active_count))
+        required_days = math.ceil(self.target_integral / self.expected_daily_integral)
+        possible_buffer = max(0, min(self.active_days_buffer_max, total_days - required_days))
+        active_count = min(total_days, required_days + rng.randint(0, possible_buffer))
+        active_dates = self._build_irregular_dates(
+            snapshot.start_date,
+            total_days,
+            active_count,
+            rng,
+        )
 
         start_minute = self.window_start_hour * 60
         end_minute = self.window_end_hour * 60
@@ -78,11 +86,63 @@ class HumanSchedule:
             active_minutes=active_minutes,
         )
 
+    @staticmethod
+    def _build_irregular_dates(
+        start_date: date,
+        total_days: int,
+        active_count: int,
+        rng: random.Random,
+    ) -> set:
+        if active_count >= total_days:
+            return {
+                start_date + timedelta(days=offset)
+                for offset in range(total_days)
+            }
+
+        max_edge_offset = min(2, (total_days - active_count) // 2)
+        start_offset = rng.randint(0, max_edge_offset)
+        end_offset = rng.randint(0, max_edge_offset)
+        gap_count = active_count - 1
+        minimum_gap_sum = gap_count
+        maximum_gap_sum = min(3 * gap_count, total_days - 1 - start_offset - end_offset)
+        if maximum_gap_sum < minimum_gap_sum:
+            raise ValueError("无法在周期内安排足够的活跃日")
+
+        gap_sum = maximum_gap_sum
+        gaps = [1] * gap_count
+        extra_gap_days = gap_sum - minimum_gap_sum
+        while extra_gap_days > 0:
+            candidates = [index for index, gap in enumerate(gaps) if gap < 3]
+            selected = rng.choice(candidates)
+            gaps[selected] += 1
+            extra_gap_days -= 1
+
+        active_dates = {start_date + timedelta(days=start_offset)}
+        current_offset = start_offset
+        for gap in gaps:
+            current_offset += gap
+            active_dates.add(start_date + timedelta(days=current_offset))
+
+        return active_dates
+
+    def _planned_minute_for_date(self, plan: CyclePlan, target_date: date) -> int:
+        if target_date in plan.active_minutes:
+            return plan.active_minutes[target_date]
+        date_rng = self._rng(
+            plan.period_key,
+            f"catchup-time:{target_date.isoformat()}",
+        )
+        return date_rng.randint(
+            self.window_start_hour * 60,
+            self.window_end_hour * 60,
+        )
+
     def should_run(
         self,
         plan: CyclePlan,
         now: Optional[datetime] = None,
         force: bool = False,
+        current_integral: Optional[int] = None,
     ) -> Tuple[bool, str]:
         if force:
             return True, "手动强制执行"
@@ -93,21 +153,32 @@ class HumanSchedule:
         else:
             current = current.astimezone(self.timezone)
 
+        catchup = False
         if current.date() not in plan.active_dates:
-            return False, f"{current.date().isoformat()} 不是本期活跃日"
+            if current_integral is None or current_integral >= self.target_integral:
+                return False, f"{current.date().isoformat()} 不是本期活跃日"
 
-        target_minute = plan.active_minutes[current.date()]
+            remaining_integral = self.target_integral - current_integral
+            required_days = math.ceil(remaining_integral / self.expected_daily_integral)
+            remaining_days = (plan.end_date - current.date()).days + 1
+            if remaining_days > required_days + 1:
+                return False, f"{current.date().isoformat()} 暂不执行，保留周期末尾补跑空间"
+            catchup = True
+
+        target_minute = self._planned_minute_for_date(plan, current.date())
         target_hour, target_minute_of_hour = divmod(target_minute, 60)
         target_label = f"{target_hour:02d}:{target_minute_of_hour:02d}"
         current_minute = current.hour * 60 + current.minute
 
         if current_minute < target_minute:
-            return False, f"今天是活跃日，计划启动时间为 {target_label}，当前仍未到执行时间"
+            day_type = "补跑日" if catchup else "活跃日"
+            return False, f"今天是{day_type}，计划启动时间为 {target_label}，当前仍未到执行时间"
 
         if current.hour > self.latest_start_hour:
             return False, f"今天是活跃日，但已超过最晚补跑时间 {self.latest_start_hour:02d}:59"
 
-        return True, f"命中活跃日，计划启动时间为 {target_label}"
+        day_type = "补跑日" if catchup else "活跃日"
+        return True, f"命中{day_type}，计划启动时间为 {target_label}"
 
     @staticmethod
     def format_plan(plan: CyclePlan) -> str:
