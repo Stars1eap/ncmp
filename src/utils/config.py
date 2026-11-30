@@ -84,7 +84,7 @@ class Config:
         config.setdefault("wait_time_min", 15)
         config.setdefault("wait_time_max", 20)
         config.setdefault("score", 3)  # 默认使用3-4分策略
-        config.setdefault("target_integral", 350)
+        config.setdefault("target_integral", 340)
         if not config.get("legacy_score_mode"):
             config.setdefault("score_choices", [3, 4])
         config.setdefault("extra_score_choices", [2, 3, 4])
@@ -120,10 +120,12 @@ class Config:
         config.setdefault("smtp_port", 465)
         config.setdefault("score", 3)
         config.setdefault("full_extra_tasks", False)
-        config.setdefault("target_integral", 350)
+        config.setdefault("target_integral", 340)
         config.setdefault("schedule_seed", "ncmp-humanized-v1")
         config.setdefault("expected_daily_integral", 23)
-        config.setdefault("active_days_buffer_max", 2)
+        config.setdefault("active_days_buffer_max", 3)
+        config.setdefault("active_day_gap_min", 1)
+        config.setdefault("active_day_gap_max", 4)
         config.setdefault("run_window_start_hour", 8)
         config.setdefault("run_window_end_hour", 9)
         config.setdefault("schedule_latest_start_hour", 14)

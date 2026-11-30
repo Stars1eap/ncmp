@@ -7,7 +7,7 @@ from src.utils.config import Config
 
 
 class ConfigDefaultsTests(unittest.TestCase):
-    def test_defaults_to_350_and_random_score_choices(self):
+    def test_defaults_to_340_and_random_score_choices(self):
         with patch.dict(
             os.environ,
             {"MUSIC_U": "cookie", "CSRF": "csrf"},
@@ -15,7 +15,7 @@ class ConfigDefaultsTests(unittest.TestCase):
         ):
             config = Config()
 
-        self.assertEqual(config.get("target_integral"), 350)
+        self.assertEqual(config.get("target_integral"), 340)
         self.assertEqual(config.get("score_choices"), [3, 4])
         self.assertFalse(config.get("legacy_score_mode", False))
 

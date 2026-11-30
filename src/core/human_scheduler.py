@@ -24,14 +24,19 @@ class HumanSchedule:
     def __init__(self, config):
         self.config = config
         self.seed = str(config.get("schedule_seed", "ncmp-humanized-v1"))
-        self.target_integral = max(1, int(config.get("target_integral", 350)))
+        self.target_integral = max(1, int(config.get("target_integral", 340)))
         self.expected_daily_integral = max(
             1,
             int(config.get("expected_daily_integral", 23)),
         )
         self.active_days_buffer_max = max(
             0,
-            int(config.get("active_days_buffer_max", 2)),
+            int(config.get("active_days_buffer_max", 3)),
+        )
+        self.active_day_gap_min = max(1, int(config.get("active_day_gap_min", 1)))
+        self.active_day_gap_max = max(
+            self.active_day_gap_min,
+            int(config.get("active_day_gap_max", 4)),
         )
         self.window_start_hour = min(23, max(0, int(config.get("run_window_start_hour", 8))))
         self.window_end_hour = min(
@@ -86,8 +91,8 @@ class HumanSchedule:
             active_minutes=active_minutes,
         )
 
-    @staticmethod
     def _build_irregular_dates(
+        self,
         start_date: date,
         total_days: int,
         active_count: int,
@@ -103,16 +108,23 @@ class HumanSchedule:
         start_offset = rng.randint(0, max_edge_offset)
         end_offset = rng.randint(0, max_edge_offset)
         gap_count = active_count - 1
-        minimum_gap_sum = gap_count
-        maximum_gap_sum = min(3 * gap_count, total_days - 1 - start_offset - end_offset)
+        minimum_gap_sum = self.active_day_gap_min * gap_count
+        maximum_gap_sum = min(
+            self.active_day_gap_max * gap_count,
+            total_days - 1 - start_offset - end_offset,
+        )
         if maximum_gap_sum < minimum_gap_sum:
             raise ValueError("无法在周期内安排足够的活跃日")
 
         gap_sum = maximum_gap_sum
-        gaps = [1] * gap_count
+        gaps = [self.active_day_gap_min] * gap_count
         extra_gap_days = gap_sum - minimum_gap_sum
         while extra_gap_days > 0:
-            candidates = [index for index, gap in enumerate(gaps) if gap < 3]
+            candidates = [
+                index
+                for index, gap in enumerate(gaps)
+                if gap < self.active_day_gap_max
+            ]
             selected = rng.choice(candidates)
             gaps[selected] += 1
             extra_gap_days -= 1

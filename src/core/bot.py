@@ -21,7 +21,7 @@ class MusicPartnerBot:
         self.logger = logger
         self.session = session
         self.progress = progress
-        self.target_integral = int(config.get("target_integral", 350))
+        self.target_integral = int(config.get("target_integral", 340))
         self.last_integral = None
         self.api = {
             "user_info": "https://music.163.com/api/nuser/account/get",

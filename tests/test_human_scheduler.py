@@ -28,9 +28,11 @@ class HumanScheduleTests(unittest.TestCase):
     def setUp(self):
         self.config = FakeConfig(
             schedule_seed="research-seed",
-            target_integral=350,
+            target_integral=340,
             expected_daily_integral=23,
-            active_days_buffer_max=2,
+            active_days_buffer_max=3,
+            active_day_gap_min=1,
+            active_day_gap_max=4,
             run_window_start_hour=8,
             run_window_end_hour=9,
             schedule_latest_start_hour=14,
@@ -45,7 +47,7 @@ class HumanScheduleTests(unittest.TestCase):
 
         self.assertEqual(first.active_dates, second.active_dates)
         self.assertEqual(first.active_minutes, second.active_minutes)
-        self.assertGreaterEqual(len(first.active_dates), 16)
+        self.assertGreaterEqual(len(first.active_dates), 15)
         self.assertLessEqual(len(first.active_dates), 18)
         for active_date in first.active_dates:
             self.assertGreaterEqual(active_date, current.start_date)
@@ -80,7 +82,7 @@ class HumanScheduleTests(unittest.TestCase):
             counts.add(len(plan.active_dates))
 
         self.assertGreater(len(counts), 1)
-        self.assertTrue(all(16 <= count <= 18 for count in counts))
+        self.assertTrue(all(15 <= count <= 18 for count in counts))
 
     def test_active_dates_have_irregular_gaps(self):
         plan = self.schedule.build_plan(snapshot())
@@ -90,7 +92,7 @@ class HumanScheduleTests(unittest.TestCase):
             for previous, current in zip(active_dates, active_dates[1:])
         ]
 
-        self.assertTrue(all(1 <= gap <= 3 for gap in gaps))
+        self.assertTrue(all(1 <= gap <= 4 for gap in gaps))
         self.assertGreater(len(set(gaps)), 1)
 
     def test_should_run_only_on_active_date_and_scheduled_time(self):

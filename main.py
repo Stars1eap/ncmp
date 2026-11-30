@@ -44,7 +44,7 @@ def main():
             request_timeout=float(config.get("request_timeout", 20)),
         )
         snapshot = progress.get_snapshot()
-        target_integral = int(config.get("target_integral", 350))
+        target_integral = int(config.get("target_integral", 340))
         logger.info(
             f"本期积分 {snapshot.total_integral}/{target_integral}，"
             f"周期 {snapshot.start_date.isoformat()} 至 {snapshot.end_date.isoformat()}"
