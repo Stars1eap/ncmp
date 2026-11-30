@@ -43,8 +43,8 @@ def test_pyncm_login():
         
         if success and cookies:
             print("✅ 登录成功！")
-            print(f"🍪 MUSIC_U: {cookies['Cookie_MUSIC_U'][:20]}...")
-            print(f"🍪 __csrf: {cookies['Cookie___csrf']}")
+            print("🍪 MUSIC_U: 已获取（已隐藏）")
+            print("🍪 __csrf: 已获取（已隐藏）")
             
             # 验证 Cookie 格式
             music_u = cookies['Cookie_MUSIC_U']

@@ -2,20 +2,33 @@ name: Auto Score
 
 on:
   schedule:
-    - cron: '0 23 * * *'  # UTC 17:00 (北京时间1:00)
+    - cron: '0 */2 * * *'  # 每两小时检查一次拟人化调度
   workflow_dispatch:
+    inputs:
+      force_run:
+        description: '忽略活跃日与时间计划，立即执行'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   score:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    concurrency:
+      group: ncmp-auto-score
+      cancel-in-progress: false
     
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
     
     - name: Set up Python
-      uses: actions/setup-python@v2
+      uses: actions/setup-python@v5
       with:
-        python-version: '3.x'
+        python-version: '3.11'
+        cache: pip
     
     - name: Install dependencies
       run: |
@@ -34,4 +47,16 @@ jobs:
         WAIT_TIME_MAX: ${{ secrets.WAIT_TIME_MAX }}
         SCORE: ${{ secrets.SCORE }}
         FULL_EXTRA_TASKS: ${{ secrets.FULL_EXTRA_TASKS }}
-      run: python main.py 
+        TARGET_INTEGRAL: ${{ vars.TARGET_INTEGRAL || '350' }}
+        NCMP_SCHEDULE_SEED: ${{ secrets.NCMP_SCHEDULE_SEED }}
+        ACTIVE_DAYS_MIN: ${{ vars.ACTIVE_DAYS_MIN || '19' }}
+        ACTIVE_DAYS_MAX: ${{ vars.ACTIVE_DAYS_MAX || '22' }}
+        RUN_HOUR_START: ${{ vars.RUN_HOUR_START || '8' }}
+        RUN_HOUR_END: ${{ vars.RUN_HOUR_END || '22' }}
+        RUN_HOUR_STEP: ${{ vars.RUN_HOUR_STEP || '2' }}
+        RANDOMIZE_WORK_ORDER: ${{ vars.RANDOMIZE_WORK_ORDER || 'true' }}
+        SCORE_CHOICES: ${{ vars.SCORE_CHOICES || '3,4' }}
+        EXTRA_SCORE_CHOICES: ${{ vars.EXTRA_SCORE_CHOICES || '2,3,4' }}
+        REQUEST_TIMEOUT: ${{ vars.REQUEST_TIMEOUT || '20' }}
+        NCMP_FORCE_RUN: ${{ inputs.force_run || 'false' }}
+      run: python main.py

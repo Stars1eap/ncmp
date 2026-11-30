@@ -17,6 +17,20 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
 - 一次配置持续使用
   - 支持自动登录账号并刷新Cookie，基于[pyncm](https://github.com/mos9527/pyncm)库
 
+## 拟人化周期调度
+
+项目会通过平台接口读取当前周期的起止日期和本期累计积分，并按周期生成一套稳定、可复现的执行计划：
+
+- 每期从周期范围内随机选择 `19-22` 个活跃日
+- 每个活跃日在 `08:00-22:00` 之间随机选择一个偶数整点启动
+- GitHub Actions 每两小时检查一次，只有命中当前活跃日和时间才真正评分
+- 基础任务与额外任务内部随机调整作品顺序
+- 基础评分默认从 `3/4` 分随机选择，额外评分默认从 `2/3/4` 分随机选择
+- 每次评分前读取平台本期总分，达到 `350` 分后立即停止
+- 同一个周期、同一个随机种子会生成相同计划，便于实验复现；不同周期会自动生成不同计划
+
+这里的随机化用于模拟不同的活跃日和任务顺序。GitHub Actions 的定时任务可能延迟或跳过，不能保证精确到分钟执行。
+
 ## 使用前准备
 
 如果你从来没有接触过GitHub Actions以及Cookies相关的网络知识，请戳[ncmp 使用指北](https://blog.nyaashino.com/post/ncmp_quickstart)。
@@ -118,7 +132,7 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
 1. 克隆仓库到本地：
 
    ```bash
-   git clone https://github.com/ACAne0320/ncmp.git
+   git clone https://github.com/Stars1eap/ncmp.git
    cd ncmp
    ```
 
@@ -146,10 +160,22 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
      "smtp_port": 465,
      "wait_time_min": 15,
      "wait_time_max": 20,
-     "full_extra_tasks": false,  // 完成所有的额外任务，而不是只完成固定加分的7个
-     "score": 3  // 评分策略：1=1-2分，2=2-3分，3=3-4分（默认），4=固定4分
+     "full_extra_tasks": false,
+     "target_integral": 350,
+     "schedule_seed": "请填写任意稳定的随机种子",
+     "active_days_min": 19,
+     "active_days_max": 22,
+     "run_hour_start": 8,
+     "run_hour_end": 22,
+     "run_hour_step": 2,
+     "schedule_timezone": "Asia/Shanghai",
+     "randomize_work_order": true,
+     "score_choices": [3, 4],
+     "extra_score_choices": [2, 3, 4]
    }
    ```
+
+   `schedule_seed` 只用于生成每期计划，不是账号密码，但应保持稳定；修改后当前周期及以后周期的计划都会重新生成。
 
 5. 运行测试脚本确认配置正确：
 
@@ -179,11 +205,20 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
    - `WAIT_TIME_MAX`：最大等待时间（可选，默认20）
    - `FULL_EXTRA_TASKS`: 是否完成所有的额外任务 (可选，默认False)
    - `SCORE`：评分策略（可选，默认3）
+   - `TARGET_INTEGRAL`：本期停止积分，默认 `350`
+   - `NCMP_SCHEDULE_SEED`：周期计划随机种子，建议配置一个固定值
+   - `ACTIVE_DAYS_MIN` / `ACTIVE_DAYS_MAX`：每期随机活跃日数量，默认 `19` / `22`
+   - `RUN_HOUR_START` / `RUN_HOUR_END`：允许启动的小时范围，默认 `8` / `22`
+   - `RUN_HOUR_STEP`：启动小时步长，默认 `2`
+   - `RANDOMIZE_WORK_ORDER`：是否随机任务顺序，默认 `true`
+   - `SCORE_CHOICES`：基础评分可选值，默认 `3,4`
+   - `EXTRA_SCORE_CHOICES`：额外评分可选值，默认 `2,3,4`
 
 3. 启用 GitHub Actions：
    - 进入仓库的 Actions 页面
    - 点击 "I understand my workflows, go ahead and enable them"
-   - Actions 将会按照预设时间自动运行（默认北京时间1点）
+   - Actions 每两小时检查一次调度；命中本期活跃日与计划小时后才会评分
+   - 也可以在 Actions 页面手动运行，并勾选 `force_run` 立即绕过计划执行
 
 ## 注意事项
 
@@ -209,7 +244,7 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
 
 ## 反馈
 
-使用过程中如果有任何问题或者建议，欢迎在[Issues](https://github.com/ACAne0320/ncmp/issues)中提出，或者联系我
+使用过程中如果有任何问题或者建议，欢迎在[Issues](https://github.com/Stars1eap/ncmp/issues)中提出。
 
 - 邮箱：[nyaashino@gmail.com](mailto:nyaashino@gmail.com)
 
