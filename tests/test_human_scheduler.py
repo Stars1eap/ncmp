@@ -1,5 +1,5 @@
 import unittest
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 
 from src.core.human_scheduler import HumanSchedule
 from src.core.partner_progress import PartnerSnapshot
@@ -30,9 +30,9 @@ class HumanScheduleTests(unittest.TestCase):
             schedule_seed="research-seed",
             active_days_min=19,
             active_days_max=22,
-            run_hour_start=8,
-            run_hour_end=22,
-            run_hour_step=2,
+            run_window_start_hour=8,
+            run_window_end_hour=10,
+            schedule_latest_start_hour=14,
             schedule_timezone="Asia/Shanghai",
         )
         self.schedule = HumanSchedule(self.config)
@@ -43,13 +43,14 @@ class HumanScheduleTests(unittest.TestCase):
         second = self.schedule.build_plan(current)
 
         self.assertEqual(first.active_dates, second.active_dates)
-        self.assertEqual(first.active_hours, second.active_hours)
+        self.assertEqual(first.active_minutes, second.active_minutes)
         self.assertGreaterEqual(len(first.active_dates), 19)
         self.assertLessEqual(len(first.active_dates), 22)
         for active_date in first.active_dates:
             self.assertGreaterEqual(active_date, current.start_date)
             self.assertLessEqual(active_date, current.end_date)
-            self.assertIn(first.active_hours[active_date], range(8, 23, 2))
+            self.assertGreaterEqual(first.active_minutes[active_date], 8 * 60)
+            self.assertLessEqual(first.active_minutes[active_date], 10 * 60)
 
     def test_different_periods_get_different_plans(self):
         first = self.schedule.build_plan(snapshot())
@@ -80,14 +81,13 @@ class HumanScheduleTests(unittest.TestCase):
         self.assertGreater(len(counts), 1)
         self.assertTrue(all(19 <= count <= 22 for count in counts))
 
-    def test_should_run_only_on_active_date_and_scheduled_hour(self):
+    def test_should_run_only_on_active_date_and_scheduled_time(self):
         plan = self.schedule.build_plan(snapshot())
         active_date = sorted(plan.active_dates)[0]
-        scheduled_hour = plan.active_hours[active_date]
-        active_time = datetime.combine(
-            active_date,
-            datetime.min.time().replace(hour=scheduled_hour),
-            tzinfo=self.schedule.timezone,
+        scheduled_minute = plan.active_minutes[active_date]
+        active_time = (
+            datetime.combine(active_date, time.min, tzinfo=self.schedule.timezone)
+            + timedelta(minutes=scheduled_minute)
         )
 
         should_run, _ = self.schedule.should_run(plan, active_time)
@@ -100,14 +100,18 @@ class HumanScheduleTests(unittest.TestCase):
         )
         inactive_time = datetime.combine(
             inactive_date,
-            datetime.min.time().replace(hour=scheduled_hour),
+            datetime.min.time().replace(hour=9),
             tzinfo=self.schedule.timezone,
         )
         should_run, _ = self.schedule.should_run(plan, inactive_time)
         self.assertFalse(should_run)
 
-        wrong_hour = active_time.replace(hour=(scheduled_hour + 1) % 23)
-        should_run, _ = self.schedule.should_run(plan, wrong_hour)
+        early_time = active_time - timedelta(minutes=1)
+        should_run, _ = self.schedule.should_run(plan, early_time)
+        self.assertFalse(should_run)
+
+        late_time = active_time.replace(hour=15, minute=0)
+        should_run, _ = self.schedule.should_run(plan, late_time)
         self.assertFalse(should_run)
 
     def test_force_run_bypasses_schedule(self):

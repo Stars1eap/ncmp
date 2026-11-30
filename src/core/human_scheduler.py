@@ -14,7 +14,7 @@ class CyclePlan:
     start_date: date
     end_date: date
     active_dates: FrozenSet[date]
-    active_hours: Dict[date, int]
+    active_minutes: Dict[date, int]
 
 
 class HumanSchedule:
@@ -25,9 +25,15 @@ class HumanSchedule:
         self.seed = str(config.get("schedule_seed", "ncmp-humanized-v1"))
         self.min_active_days = max(1, int(config.get("active_days_min", 19)))
         self.max_active_days = max(self.min_active_days, int(config.get("active_days_max", 22)))
-        self.hour_start = min(23, max(0, int(config.get("run_hour_start", 8))))
-        self.hour_end = min(23, max(self.hour_start, int(config.get("run_hour_end", 22))))
-        self.hour_step = max(1, int(config.get("run_hour_step", 2)))
+        self.window_start_hour = min(23, max(0, int(config.get("run_window_start_hour", 8))))
+        self.window_end_hour = min(
+            23,
+            max(self.window_start_hour, int(config.get("run_window_end_hour", 10))),
+        )
+        self.latest_start_hour = min(
+            23,
+            max(self.window_end_hour, int(config.get("schedule_latest_start_hour", 14))),
+        )
         self.timezone = self._load_timezone(str(config.get("schedule_timezone", "Asia/Shanghai")))
 
     @staticmethod
@@ -57,18 +63,19 @@ class HumanSchedule:
         ]
         active_dates = set(rng.sample(all_dates, active_count))
 
-        available_hours = list(range(self.hour_start, self.hour_end + 1, self.hour_step))
-        if not available_hours:
-            available_hours = [self.hour_start]
-
-        hour_rng = self._rng(snapshot.period_key, "active-hours")
-        active_hours = {day: hour_rng.choice(available_hours) for day in sorted(active_dates)}
+        start_minute = self.window_start_hour * 60
+        end_minute = self.window_end_hour * 60
+        time_rng = self._rng(snapshot.period_key, "active-times")
+        active_minutes = {
+            day: time_rng.randint(start_minute, end_minute)
+            for day in sorted(active_dates)
+        }
         return CyclePlan(
             period_key=snapshot.period_key,
             start_date=snapshot.start_date,
             end_date=snapshot.end_date,
             active_dates=frozenset(active_dates),
-            active_hours=active_hours,
+            active_minutes=active_minutes,
         )
 
     def should_run(
@@ -89,16 +96,23 @@ class HumanSchedule:
         if current.date() not in plan.active_dates:
             return False, f"{current.date().isoformat()} 不是本期活跃日"
 
-        target_hour = plan.active_hours[current.date()]
-        if current.hour != target_hour:
-            return False, f"今天是活跃日，但计划启动时间为 {target_hour:02d}:00"
+        target_minute = plan.active_minutes[current.date()]
+        target_hour, target_minute_of_hour = divmod(target_minute, 60)
+        target_label = f"{target_hour:02d}:{target_minute_of_hour:02d}"
+        current_minute = current.hour * 60 + current.minute
 
-        return True, f"命中活跃日，计划启动时间 {target_hour:02d}:00"
+        if current_minute < target_minute:
+            return False, f"今天是活跃日，计划启动时间为 {target_label}，当前仍未到执行时间"
+
+        if current.hour > self.latest_start_hour:
+            return False, f"今天是活跃日，但已超过最晚补跑时间 {self.latest_start_hour:02d}:59"
+
+        return True, f"命中活跃日，计划启动时间为 {target_label}"
 
     @staticmethod
     def format_plan(plan: CyclePlan) -> str:
         days = ", ".join(
-            f"{day.isoformat()} {plan.active_hours[day]:02d}:00"
+            f"{day.isoformat()} {plan.active_minutes[day] // 60:02d}:{plan.active_minutes[day] % 60:02d}"
             for day in sorted(plan.active_dates)
         )
         return (

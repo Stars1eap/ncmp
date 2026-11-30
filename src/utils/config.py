@@ -51,12 +51,12 @@ class Config:
             config["active_days_min"] = int(active_days_min)
         if active_days_max := os.getenv("ACTIVE_DAYS_MAX"):
             config["active_days_max"] = int(active_days_max)
-        if run_hour_start := os.getenv("RUN_HOUR_START"):
-            config["run_hour_start"] = int(run_hour_start)
-        if run_hour_end := os.getenv("RUN_HOUR_END"):
-            config["run_hour_end"] = int(run_hour_end)
-        if run_hour_step := os.getenv("RUN_HOUR_STEP"):
-            config["run_hour_step"] = int(run_hour_step)
+        if run_window_start_hour := os.getenv("RUN_WINDOW_START_HOUR"):
+            config["run_window_start_hour"] = int(run_window_start_hour)
+        if run_window_end_hour := os.getenv("RUN_WINDOW_END_HOUR"):
+            config["run_window_end_hour"] = int(run_window_end_hour)
+        if schedule_latest_start_hour := os.getenv("SCHEDULE_LATEST_START_HOUR"):
+            config["schedule_latest_start_hour"] = int(schedule_latest_start_hour)
         if request_timeout := os.getenv("REQUEST_TIMEOUT"):
             config["request_timeout"] = float(request_timeout)
         if score_choices := os.getenv("SCORE_CHOICES"):
@@ -124,9 +124,9 @@ class Config:
         config.setdefault("schedule_seed", "ncmp-humanized-v1")
         config.setdefault("active_days_min", 19)
         config.setdefault("active_days_max", 22)
-        config.setdefault("run_hour_start", 8)
-        config.setdefault("run_hour_end", 22)
-        config.setdefault("run_hour_step", 2)
+        config.setdefault("run_window_start_hour", 8)
+        config.setdefault("run_window_end_hour", 10)
+        config.setdefault("schedule_latest_start_hour", 14)
         config.setdefault("schedule_timezone", "Asia/Shanghai")
         if not config.get("legacy_score_mode"):
             config.setdefault("score_choices", [3, 4])

@@ -2,7 +2,8 @@ name: Auto Score
 
 on:
   schedule:
-    - cron: '0 */2 * * *'  # 每两小时检查一次拟人化调度
+    # 北京时间 08:17、08:47、09:17、09:47、10:17、10:47
+    - cron: '17,47 0-2 * * *'
   workflow_dispatch:
     inputs:
       force_run:
@@ -51,9 +52,9 @@ jobs:
         NCMP_SCHEDULE_SEED: ${{ secrets.NCMP_SCHEDULE_SEED }}
         ACTIVE_DAYS_MIN: ${{ vars.ACTIVE_DAYS_MIN || '19' }}
         ACTIVE_DAYS_MAX: ${{ vars.ACTIVE_DAYS_MAX || '22' }}
-        RUN_HOUR_START: ${{ vars.RUN_HOUR_START || '8' }}
-        RUN_HOUR_END: ${{ vars.RUN_HOUR_END || '22' }}
-        RUN_HOUR_STEP: ${{ vars.RUN_HOUR_STEP || '2' }}
+        RUN_WINDOW_START_HOUR: ${{ vars.RUN_WINDOW_START_HOUR || '8' }}
+        RUN_WINDOW_END_HOUR: ${{ vars.RUN_WINDOW_END_HOUR || '10' }}
+        SCHEDULE_LATEST_START_HOUR: ${{ vars.SCHEDULE_LATEST_START_HOUR || '14' }}
         RANDOMIZE_WORK_ORDER: ${{ vars.RANDOMIZE_WORK_ORDER || 'true' }}
         SCORE_CHOICES: ${{ vars.SCORE_CHOICES || '3,4' }}
         EXTRA_SCORE_CHOICES: ${{ vars.EXTRA_SCORE_CHOICES || '2,3,4' }}

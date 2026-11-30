@@ -22,8 +22,9 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
 项目会通过平台接口读取当前周期的起止日期和本期累计积分，并按周期生成一套稳定、可复现的执行计划：
 
 - 每期从周期范围内随机选择 `19-22` 个活跃日
-- 每个活跃日在 `08:00-22:00` 之间随机选择一个偶数整点启动
-- GitHub Actions 每两小时检查一次，只有命中当前活跃日和时间才真正评分
+- 每个活跃日在 `08:00-10:00` 之间随机生成一个分钟级计划时间
+- GitHub Actions 在早上多次检查，到达计划时间后才真正评分
+- 如果 Actions 延迟，可以在当天 `14:59` 前补跑；实际开始时间以 GitHub 为准
 - 基础任务与额外任务内部随机调整作品顺序
 - 基础评分默认从 `3/4` 分随机选择，额外评分默认从 `2/3/4` 分随机选择
 - 每次评分前读取平台本期总分，达到 `350` 分后立即停止
@@ -165,9 +166,9 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
      "schedule_seed": "请填写任意稳定的随机种子",
      "active_days_min": 19,
      "active_days_max": 22,
-     "run_hour_start": 8,
-     "run_hour_end": 22,
-     "run_hour_step": 2,
+     "run_window_start_hour": 8,
+     "run_window_end_hour": 10,
+     "schedule_latest_start_hour": 14,
      "schedule_timezone": "Asia/Shanghai",
      "randomize_work_order": true,
      "score_choices": [3, 4],
@@ -208,8 +209,8 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
    - `TARGET_INTEGRAL`：本期停止积分，默认 `350`
    - `NCMP_SCHEDULE_SEED`：周期计划随机种子，建议配置一个固定值
    - `ACTIVE_DAYS_MIN` / `ACTIVE_DAYS_MAX`：每期随机活跃日数量，默认 `19` / `22`
-   - `RUN_HOUR_START` / `RUN_HOUR_END`：允许启动的小时范围，默认 `8` / `22`
-   - `RUN_HOUR_STEP`：启动小时步长，默认 `2`
+   - `RUN_WINDOW_START_HOUR` / `RUN_WINDOW_END_HOUR`：随机计划时间范围，默认 `8` / `10`
+   - `SCHEDULE_LATEST_START_HOUR`：Actions 延迟时允许补跑的最晚小时，默认 `14`
    - `RANDOMIZE_WORK_ORDER`：是否随机任务顺序，默认 `true`
    - `SCORE_CHOICES`：基础评分可选值，默认 `3,4`
    - `EXTRA_SCORE_CHOICES`：额外评分可选值，默认 `2,3,4`
@@ -217,7 +218,7 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
 3. 启用 GitHub Actions：
    - 进入仓库的 Actions 页面
    - 点击 "I understand my workflows, go ahead and enable them"
-   - Actions 每两小时检查一次调度；命中本期活跃日与计划小时后才会评分
+   - Actions 在早上 `08:17-10:47` 多次检查调度，Action 延迟时可在 `14:59` 前补跑
    - 也可以在 Actions 页面手动运行，并勾选 `force_run` 立即绕过计划执行
 
 ## 注意事项
