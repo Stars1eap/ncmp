@@ -24,9 +24,8 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
 - 根据剩余目标分数和每日预计积分自动计算所需活跃次数，不再使用固定天数
 - 活跃日之间按 `1-4` 天步长无规则分布，中间可以自然出现一两天停顿
 - 如果接近周期结束仍未达到目标，程序会自动启用周期末尾补跑日
-- 每个活跃日在 `08:00-09:00` 之间随机生成一个分钟级计划时间
-- GitHub Actions 在早上多次检查，到达计划时间后才真正评分
-- 如果 Actions 延迟，可以在当天 `14:59` 前补跑；实际开始时间以 GitHub 为准
+- 本地运行时，每个活跃日默认在 `08:00-09:00` 之间随机生成一个分钟级计划时间，最晚可在 `14:59` 启动
+- GitHub Actions 每天计划在北京时间 `06:00` 触发一次，实际启动后按当时的北京时间日期判断活跃日或周期末补跑日，不检查随机时间窗口
 - 基础任务与额外任务内部随机调整作品顺序
 - 基础评分默认从 `3/4` 分随机选择，额外评分默认从 `2/3/4` 分随机选择
 - 每次评分前读取平台本期总分，达到 `340` 分后立即停止
@@ -210,22 +209,23 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
    - `WAIT_TIME_MAX`：最大等待时间（可选，默认20）
    - `FULL_EXTRA_TASKS`: 是否完成所有的额外任务 (可选，默认False)
    - `SCORE`：评分策略（可选，默认3）
-   - `TARGET_INTEGRAL`：本期停止积分，默认 `340`
    - `NCMP_SCHEDULE_SEED`：周期计划随机种子，建议配置一个固定值
+
+   在同一页面的 **Variables** 标签可选配置（不要放在 Secrets 标签）：
+   - `TARGET_INTEGRAL`：本期停止积分，默认 `340`
    - `EXPECTED_DAILY_INTEGRAL`：计算所需活跃日时采用的每日预计积分，默认 `23`
    - `ACTIVE_DAYS_BUFFER_MAX`：在最低所需活跃日外增加的随机缓冲，默认最多 `3` 天
    - `ACTIVE_DAY_GAP_MIN` / `ACTIVE_DAY_GAP_MAX`：相邻活跃日间隔范围，默认 `1` / `4`
-   - `RUN_WINDOW_START_HOUR` / `RUN_WINDOW_END_HOUR`：随机计划时间范围，默认 `8` / `9`
-   - `SCHEDULE_LATEST_START_HOUR`：Actions 延迟时允许补跑的最晚小时，默认 `14`
    - `RANDOMIZE_WORK_ORDER`：是否随机任务顺序，默认 `true`
    - `SCORE_CHOICES`：基础评分可选值，默认 `3,4`
    - `EXTRA_SCORE_CHOICES`：额外评分可选值，默认 `2,3,4`
+   - `REQUEST_TIMEOUT`：请求超时秒数，默认 `20`
 
-3. 启用 GitHub Actions：
-   - 进入仓库的 Actions 页面
-   - 点击 "I understand my workflows, go ahead and enable them"
-   - Actions 在早上 `08:17-10:47` 多次检查调度，Action 延迟时可在 `14:59` 前补跑
-   - 也可以在 Actions 页面手动运行，并勾选 `force_run` 立即绕过计划执行
+3. 在 Actions 中启用 **Auto Score**（fork 的定时工作流可能需要单独点 **Enable workflow**）：
+   - 每天北京时间 `06:00` 计划触发一次（UTC `22:00`）。GitHub 定时触发可能延迟或漏发，启动后按实际北京时间日期判断；当天符合活跃日或周期末补跑规则就执行，没有额外时间窗口。
+   - 手动点击 **Run workflow** 时，未勾选 `force_run` 也只检查日期计划；勾选后绕过日期计划，但不会绕过积分上限或 Cookie 校验。
+   - 在对应运行的 **Summary** 查看执行结果和跳过原因；绿色 `Success` 不代表一定提交了评分。
+   - **Refresh Cookie** 是独立可选的工作流。需要自动刷新时先配置前文所列的账号与 GitHub 凭据，再在它的页面单独启用。
 
 ## 注意事项
 

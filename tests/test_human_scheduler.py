@@ -170,6 +170,27 @@ class HumanScheduleTests(unittest.TestCase):
         self.assertTrue(should_run, message)
         self.assertIn("补跑日", message)
 
+    def test_date_only_keeps_inactive_and_catchup_day_rules(self):
+        plan = self.schedule.build_plan(snapshot())
+        inactive_days = [
+            plan.start_date + timedelta(days=offset)
+            for offset in range((plan.end_date - plan.start_date).days + 1)
+            if plan.start_date + timedelta(days=offset) not in plan.active_dates
+        ]
+        for day, integral, eligible, message_text in [
+            (inactive_days[0], 339, False, "暂不执行"),
+            (inactive_days[-1], 0, True, "命中补跑日"),
+        ]:
+            with self.subTest(day=day, integral=integral):
+                should_run, message = self.schedule.should_run(
+                    plan,
+                    datetime.combine(day, time(hour=6), tzinfo=self.schedule.timezone),
+                    current_integral=integral,
+                    date_only=True,
+                )
+                self.assertEqual(should_run, eligible)
+                self.assertIn(message_text, message)
+
     def test_force_run_bypasses_schedule(self):
         plan = self.schedule.build_plan(snapshot())
         inactive_time = datetime(2026, 11, 9, 1, 0, tzinfo=self.schedule.timezone)
