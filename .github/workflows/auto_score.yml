@@ -2,8 +2,14 @@ name: Auto Score
 
 on:
   schedule:
-    # 北京时间 08:17、08:47、09:17、09:47、10:17、10:47
-    - cron: '17,47 0-2 * * *'
+    # 北京时间 08:17、08:47、09:23、10:47；12:23、14:23 为兜底检查。
+    # cron 只是唤醒时间，是否执行仍由当天计划、补跑截止和积分目标决定。
+    - cron: '17 0 * * *'
+    - cron: '47 0 * * *'
+    - cron: '23 1 * * *'
+    - cron: '47 2 * * *'
+    - cron: '23 4 * * *'
+    - cron: '23 6 * * *'
   workflow_dispatch:
     inputs:
       force_run:
@@ -38,6 +44,7 @@ jobs:
     
     - name: Run script
       env:
+        NCMP_SCHEDULE_CRON: ${{ github.event.schedule }}
         MUSIC_U: ${{ secrets.MUSIC_U }}
         CSRF: ${{ secrets.CSRF }}
         NOTIFY_EMAIL: ${{ secrets.NOTIFY_EMAIL }}

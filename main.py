@@ -12,6 +12,29 @@ from src.utils.notification import NotificationService
 from src.validators.cookie import CookieValidator
 
 
+def write_actions_summary(result: str, detail: str) -> None:
+    summary_path = os.getenv("GITHUB_STEP_SUMMARY")
+    if not summary_path:
+        return
+
+    cron = os.getenv("NCMP_SCHEDULE_CRON")
+    if cron:
+        trigger = f"定时触发（UTC cron：`{cron}`）"
+    elif os.getenv("GITHUB_EVENT_NAME") == "workflow_dispatch":
+        trigger = "手动触发"
+    else:
+        trigger = None
+
+    try:
+        with open(summary_path, "a", encoding="utf-8") as summary:
+            summary.write(f"### Auto Score\n\n- **结果：{result}**\n")
+            if trigger:
+                summary.write(f"- 触发方式：{trigger}\n")
+            summary.write(f"- {detail}\n\n")
+    except OSError:
+        print("无法写入 GitHub Actions 运行摘要", file=sys.stderr)
+
+
 def main():
     logger = None
     notifier = None
@@ -32,6 +55,7 @@ def main():
         
         if not is_valid:
             logger.error(message)
+            write_actions_summary("执行失败", "Cookie 校验未通过，请查看运行日志。")
             notifier.send_notification(
                 "网易云音乐合伙人 - Cookie失效提醒", 
                 f"请更新Cookie\n详细信息: {message}"
@@ -50,8 +74,9 @@ def main():
             f"周期 {snapshot.start_date.isoformat()} 至 {snapshot.end_date.isoformat()}"
         )
         if snapshot.total_integral >= target_integral:
-            logger.info("本期已达到目标积分，无需继续评分")
-            logger.end("✅ 执行成功")
+            reason = "本期已达到目标积分，无需继续评分"
+            logger.end(f"✅ 跳过评分：{reason}")
+            write_actions_summary("跳过评分", reason)
             return 0
 
         scheduler = HumanSchedule(config)
@@ -65,6 +90,7 @@ def main():
         logger.info(schedule_message)
         if not should_run:
             logger.end("✅ 本次调度未命中，正常跳过")
+            write_actions_summary("跳过评分", schedule_message)
             return 0
         
         # 运行主程序
@@ -74,6 +100,10 @@ def main():
         # 处理执行结果
         end_message = "✅ 执行成功" if success else "❌ 执行失败"
         logger.end(end_message, not success)
+        write_actions_summary(
+            "执行成功" if success else "执行失败",
+            schedule_message if success else "评分流程未成功完成，请查看运行日志。",
+        )
         
         if not success:
             notifier.send_notification(
@@ -84,6 +114,7 @@ def main():
             
     except Exception as e:
         error_message = f"程序异常: {str(e)}"
+        write_actions_summary("执行失败", "程序发生异常，请查看运行日志。")
         if logger:
             logger.error(error_message)
             logger.end("❌ 执行失败", True)

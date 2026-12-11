@@ -210,8 +210,10 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
    - `WAIT_TIME_MAX`：最大等待时间（可选，默认20）
    - `FULL_EXTRA_TASKS`: 是否完成所有的额外任务 (可选，默认False)
    - `SCORE`：评分策略（可选，默认3）
-   - `TARGET_INTEGRAL`：本期停止积分，默认 `340`
    - `NCMP_SCHEDULE_SEED`：周期计划随机种子，建议配置一个固定值
+
+   在同一页面的 **Variables** 标签可选配置（不要放在 Secrets 标签）：
+   - `TARGET_INTEGRAL`：本期停止积分，默认 `340`
    - `EXPECTED_DAILY_INTEGRAL`：计算所需活跃日时采用的每日预计积分，默认 `23`
    - `ACTIVE_DAYS_BUFFER_MAX`：在最低所需活跃日外增加的随机缓冲，默认最多 `3` 天
    - `ACTIVE_DAY_GAP_MIN` / `ACTIVE_DAY_GAP_MAX`：相邻活跃日间隔范围，默认 `1` / `4`
@@ -220,12 +222,13 @@ ncmp(NetEase Cloud Music Partner/网易云音乐合伙人)
    - `RANDOMIZE_WORK_ORDER`：是否随机任务顺序，默认 `true`
    - `SCORE_CHOICES`：基础评分可选值，默认 `3,4`
    - `EXTRA_SCORE_CHOICES`：额外评分可选值，默认 `2,3,4`
+   - `REQUEST_TIMEOUT`：请求超时秒数，默认 `20`
 
-3. 启用 GitHub Actions：
-   - 进入仓库的 Actions 页面
-   - 点击 "I understand my workflows, go ahead and enable them"
-   - Actions 在早上 `08:17-10:47` 多次检查调度，Action 延迟时可在 `14:59` 前补跑
-   - 也可以在 Actions 页面手动运行，并勾选 `force_run` 立即绕过计划执行
+3. 在 Actions 中启用 **Auto Score**（fork 的定时工作流可能需要单独点 **Enable workflow**）：
+   - 默认每天北京时间 `08:17`、`08:47`、`09:23`、`10:47` 检查调度，另有 `12:23`、`14:23` 两次兜底检查。GitHub 定时触发可能延迟或漏发，实际启动时间并不保证；脚本默认只接受当天计划时间至 `14:59` 之间的启动。若把计划时间或截止小时调到上述触发点覆盖不到的时段，也需要相应调整 workflow 的 UTC cron。
+   - 手动点击 **Run workflow** 时，未勾选 `force_run` 仍检查当天计划和补跑截止；勾选后跳过时间和活跃日限制，但不会绕过积分上限或 Cookie 校验。
+   - 在对应运行的 **Summary** 查看执行结果和跳过原因；绿色 `Success` 不代表一定提交了评分。
+   - **Refresh Cookie** 是独立可选的工作流。需要自动刷新时先配置前文所列的账号与 GitHub 凭据，再在它的页面单独启用。
 
 ## 注意事项
 
