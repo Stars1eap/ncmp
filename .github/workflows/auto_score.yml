@@ -2,18 +2,12 @@ name: Auto Score
 
 on:
   schedule:
-    # 北京时间 08:17、08:47、09:23、10:47；12:23、14:23 为兜底检查。
-    # cron 只是唤醒时间，是否执行仍由当天计划、补跑截止和积分目标决定。
-    - cron: '17 0 * * *'
-    - cron: '47 0 * * *'
-    - cron: '23 1 * * *'
-    - cron: '47 2 * * *'
-    - cron: '23 4 * * *'
-    - cron: '23 6 * * *'
+    # UTC 22:00 对应次日北京时间 06:00。
+    - cron: '0 22 * * *'
   workflow_dispatch:
     inputs:
       force_run:
-        description: '忽略活跃日与时间计划，立即执行'
+        description: '忽略活跃日与补跑计划，仍检查 Cookie 和积分目标'
         required: false
         default: false
         type: boolean
@@ -61,9 +55,6 @@ jobs:
         ACTIVE_DAYS_BUFFER_MAX: ${{ vars.ACTIVE_DAYS_BUFFER_MAX || '3' }}
         ACTIVE_DAY_GAP_MIN: ${{ vars.ACTIVE_DAY_GAP_MIN || '1' }}
         ACTIVE_DAY_GAP_MAX: ${{ vars.ACTIVE_DAY_GAP_MAX || '4' }}
-        RUN_WINDOW_START_HOUR: ${{ vars.RUN_WINDOW_START_HOUR || '8' }}
-        RUN_WINDOW_END_HOUR: ${{ vars.RUN_WINDOW_END_HOUR || '9' }}
-        SCHEDULE_LATEST_START_HOUR: ${{ vars.SCHEDULE_LATEST_START_HOUR || '14' }}
         RANDOMIZE_WORK_ORDER: ${{ vars.RANDOMIZE_WORK_ORDER || 'true' }}
         SCORE_CHOICES: ${{ vars.SCORE_CHOICES || '3,4' }}
         EXTRA_SCORE_CHOICES: ${{ vars.EXTRA_SCORE_CHOICES || '2,3,4' }}

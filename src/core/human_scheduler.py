@@ -155,6 +155,8 @@ class HumanSchedule:
         now: Optional[datetime] = None,
         force: bool = False,
         current_integral: Optional[int] = None,
+        *,
+        date_only: bool = False,
     ) -> Tuple[bool, str]:
         if force:
             return True, "手动强制执行"
@@ -164,6 +166,9 @@ class HumanSchedule:
             current = current.replace(tzinfo=self.timezone)
         else:
             current = current.astimezone(self.timezone)
+
+        if date_only and not plan.start_date <= current.date() <= plan.end_date:
+            return False, f"{current.date().isoformat()} 不在本期周期内"
 
         catchup = False
         if current.date() not in plan.active_dates:
@@ -177,27 +182,32 @@ class HumanSchedule:
                 return False, f"{current.date().isoformat()} 暂不执行，保留周期末尾补跑空间"
             catchup = True
 
+        day_type = "补跑日" if catchup else "活跃日"
+        if date_only:
+            return True, f"{current.date().isoformat()} 命中{day_type}，立即执行"
+
         target_minute = self._planned_minute_for_date(plan, current.date())
         target_hour, target_minute_of_hour = divmod(target_minute, 60)
         target_label = f"{target_hour:02d}:{target_minute_of_hour:02d}"
         current_minute = current.hour * 60 + current.minute
 
         if current_minute < target_minute:
-            day_type = "补跑日" if catchup else "活跃日"
             return False, f"今天是{day_type}，计划启动时间为 {target_label}，当前仍未到执行时间"
 
         if current.hour > self.latest_start_hour:
             return False, f"今天是活跃日，但已超过最晚补跑时间 {self.latest_start_hour:02d}:59"
 
-        day_type = "补跑日" if catchup else "活跃日"
         return True, f"命中{day_type}，计划启动时间为 {target_label}"
 
     @staticmethod
-    def format_plan(plan: CyclePlan) -> str:
-        days = ", ".join(
-            f"{day.isoformat()} {plan.active_minutes[day] // 60:02d}:{plan.active_minutes[day] % 60:02d}"
-            for day in sorted(plan.active_dates)
-        )
+    def format_plan(plan: CyclePlan, *, date_only: bool = False) -> str:
+        if date_only:
+            days = ", ".join(day.isoformat() for day in sorted(plan.active_dates))
+        else:
+            days = ", ".join(
+                f"{day.isoformat()} {plan.active_minutes[day] // 60:02d}:{plan.active_minutes[day] % 60:02d}"
+                for day in sorted(plan.active_dates)
+            )
         return (
             f"周期 {plan.start_date.isoformat()} 至 {plan.end_date.isoformat()}，"
             f"活跃日 {len(plan.active_dates)} 天：{days}"

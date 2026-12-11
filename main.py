@@ -81,11 +81,13 @@ def main():
 
         scheduler = HumanSchedule(config)
         plan = scheduler.build_plan(snapshot)
-        logger.info(scheduler.format_plan(plan))
+        date_only = os.getenv("GITHUB_EVENT_NAME") in {"schedule", "workflow_dispatch"}
+        logger.info(scheduler.format_plan(plan, date_only=date_only))
         should_run, schedule_message = scheduler.should_run(
             plan,
             force=os.getenv("NCMP_FORCE_RUN", "").lower() in ("1", "true", "yes"),
             current_integral=snapshot.total_integral,
+            date_only=date_only,
         )
         logger.info(schedule_message)
         if not should_run:

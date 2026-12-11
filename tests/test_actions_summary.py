@@ -21,7 +21,7 @@ class AutoScoreActionsTests(unittest.TestCase):
             "CSRF": "test-csrf",
             "GITHUB_STEP_SUMMARY": str(self.summary),
             "GITHUB_EVENT_NAME": "schedule",
-            "NCMP_SCHEDULE_CRON": "23 6 * * *",
+            "NCMP_SCHEDULE_CRON": "0 22 * * *",
         }, clear=True).start()
         patch("main.CookieValidator.validate", return_value=(True, "OK")).start()
         self.snapshot = patch("main.PartnerProgress.get_snapshot").start()
@@ -39,21 +39,26 @@ class AutoScoreActionsTests(unittest.TestCase):
     def set_integral(self, total, day):
         self.snapshot.return_value = PartnerSnapshot("75", 1, day, day, total, total)
 
-    def test_late_schedule_summary_explains_successful_skip(self):
-        self.assertEqual(main.main(), 0)
-        self.run_bot.assert_not_called()
-        summary = self.summary.read_text(encoding="utf-8") if self.summary.exists() else ""
-        self.assertIn("跳过", summary)
-        self.assertIn("超过最晚补跑时间 14:59", summary)
-        self.assertIn("23 6 * * *", summary)
-
-    def test_afternoon_fallback_can_run_on_active_day(self):
-        self.now = self.now.replace(hour=14, minute=23)
+    def test_scheduled_active_day_runs_at_six_beijing_time(self):
+        self.now = datetime(2026, 12, 8, 22, tzinfo=timezone.utc)
         self.assertEqual(main.main(), 0)
         self.run_bot.assert_called_once_with()
         summary = self.summary.read_text(encoding="utf-8")
         self.assertIn("执行成功", summary)
         self.assertIn("命中活跃日", summary)
+        self.assertIn("2026-12-09", summary)
+        self.assertIn("0 22 * * *", summary)
+
+    def test_delayed_scheduled_active_day_has_no_afternoon_cutoff(self):
+        self.assertEqual(main.main(), 0)
+        self.run_bot.assert_called_once_with()
+        self.assertIn("命中活跃日", self.summary.read_text(encoding="utf-8"))
+
+    def test_scheduled_run_skips_expired_cycle(self):
+        self.now += timedelta(days=1)
+        self.assertEqual(main.main(), 0)
+        self.run_bot.assert_not_called()
+        self.assertIn("不在本期周期内", self.summary.read_text(encoding="utf-8"))
 
     def test_target_skip_is_reported_even_for_forced_manual_run(self):
         os.environ["NCMP_FORCE_RUN"] = "true"
