@@ -39,6 +39,7 @@ class ExtraTask:
             
             # 记录本次成功评分的数量
             success_count = 0
+            failed_count = 0
             remaining_tasks = total_tasks - completed_count
             
             for task in extra_tasks:
@@ -48,7 +49,7 @@ class ExtraTask:
 
                 if stop_requested and stop_requested():
                     self.logger.info("本期积分已达到目标，停止额外评分")
-                    break
+                    return
                     
                 try:
                     work_name = task['work']['name']
@@ -58,11 +59,14 @@ class ExtraTask:
                     self.logger.info(f"成功完成第 {success_count}/{remaining_tasks} 个额外评分任务")
                     
                 except Exception as e:
+                    failed_count += 1
                     self.logger.warning(f"处理歌曲 {task['work']['name']} 失败，尝试下一个: {str(e)}")
                     continue
 
             self.logger.info(f"额外评分任务处理完成，成功评分 {success_count} 首")
             
+            if failed_count and success_count < remaining_tasks:
+                raise RuntimeError(f"额外评分仍有 {failed_count} 个失败，等待后续调度重试")
             if success_count < remaining_tasks:
                 self.logger.warning(f"未能完成所有额外评分任务，仅完成 {success_count}/{remaining_tasks} 个")
 
