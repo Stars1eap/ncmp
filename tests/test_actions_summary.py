@@ -6,7 +6,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 import main
-from src.core.human_scheduler import HumanSchedule
 from src.core.partner_progress import PartnerSnapshot
 
 
@@ -15,13 +14,16 @@ class AutoScoreActionsTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.summary = Path(self.directory.name) / "summary.md"
+        self.output = Path(self.directory.name) / "output"
+        self.output.touch()
         self.addCleanup(patch.stopall)
         patch.dict(os.environ, {
             "MUSIC_U": "test-cookie",
             "CSRF": "test-csrf",
             "GITHUB_STEP_SUMMARY": str(self.summary),
+            "GITHUB_OUTPUT": str(self.output),
             "GITHUB_EVENT_NAME": "schedule",
-            "NCMP_SCHEDULE_CRON": "0 22 * * *",
+            "NCMP_SCHEDULE_CRON": "7 17 * * *",
         }, clear=True).start()
         patch("main.CookieValidator.validate", return_value=(True, "OK")).start()
         self.snapshot = patch("main.PartnerProgress.get_snapshot").start()
@@ -29,25 +31,35 @@ class AutoScoreActionsTests(unittest.TestCase):
         today = date(2026, 12, 9)
         self.set_integral(100, today)
         self.now = datetime(2026, 12, 9, 16, tzinfo=timezone(timedelta(hours=8)))
-        should_run = HumanSchedule.should_run
-
-        def at_fixed_time(scheduler, plan, **kwargs):
-            return should_run(scheduler, plan, now=self.now, **kwargs)
-
-        patch.object(HumanSchedule, "should_run", at_fixed_time).start()
+        clock = patch("main.datetime").start()
+        clock.now.side_effect = lambda tz: self.now.astimezone(tz)
 
     def set_integral(self, total, day):
         self.snapshot.return_value = PartnerSnapshot("75", 1, day, day, total, total)
 
-    def test_scheduled_active_day_runs_at_six_beijing_time(self):
-        self.now = datetime(2026, 12, 8, 22, tzinfo=timezone.utc)
+    def test_scheduled_active_day_runs_at_first_beijing_check(self):
+        self.now = datetime(2026, 12, 8, 17, 7, tzinfo=timezone.utc)
+        os.environ["NCMP_CHECKED_DAY"] = "2026-12-09"
         self.assertEqual(main.main(), 0)
         self.run_bot.assert_called_once_with()
         summary = self.summary.read_text(encoding="utf-8")
         self.assertIn("执行成功", summary)
         self.assertIn("命中活跃日", summary)
         self.assertIn("2026-12-09", summary)
-        self.assertIn("0 22 * * *", summary)
+        self.assertIn("7 17 * * *", summary)
+
+    def test_only_successful_execution_marks_completion(self):
+        self.run_bot.side_effect = [False, True]
+        self.assertEqual(main.main(), 1)
+        self.assertEqual(self.output.read_text(), "")
+        self.assertEqual(main.main(), 0)
+        self.assertEqual(self.output.read_text().strip(), "scored=true")
+
+    def test_midnight_between_check_and_run_does_not_use_stale_day(self):
+        os.environ["NCMP_CHECKED_DAY"] = "2026-12-08"
+        self.assertEqual(main.main(), 1)
+        self.run_bot.assert_not_called()
+        self.assertEqual(self.output.read_text(), "")
 
     def test_delayed_scheduled_active_day_has_no_afternoon_cutoff(self):
         self.assertEqual(main.main(), 0)
@@ -58,6 +70,7 @@ class AutoScoreActionsTests(unittest.TestCase):
         self.now += timedelta(days=1)
         self.assertEqual(main.main(), 0)
         self.run_bot.assert_not_called()
+        self.assertEqual(self.output.read_text(), "")
         self.assertIn("不在本期周期内", self.summary.read_text(encoding="utf-8"))
 
     def test_target_skip_is_reported_even_for_forced_manual_run(self):
@@ -68,6 +81,7 @@ class AutoScoreActionsTests(unittest.TestCase):
         summary = self.summary.read_text(encoding="utf-8") if self.summary.exists() else ""
         self.assertIn("跳过", summary)
         self.assertIn("已达到目标积分", summary)
+        self.assertEqual(self.output.read_text(), "")
 
     def test_forced_manual_run_reports_success_outside_the_window(self):
         os.environ["NCMP_FORCE_RUN"] = "true"

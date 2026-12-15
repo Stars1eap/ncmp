@@ -1,5 +1,6 @@
 import os
 import sys
+from datetime import datetime
 
 import requests
 
@@ -83,8 +84,13 @@ def main():
         plan = scheduler.build_plan(snapshot)
         date_only = os.getenv("GITHUB_EVENT_NAME") in {"schedule", "workflow_dispatch"}
         logger.info(scheduler.format_plan(plan, date_only=date_only))
+        now = datetime.now(scheduler.timezone)
+        checked_day = os.getenv("NCMP_CHECKED_DAY")
+        if checked_day and now.date().isoformat() != checked_day:
+            raise RuntimeError("检查完成记录后已跨日，停止本次执行，等待下一次调度")
         should_run, schedule_message = scheduler.should_run(
             plan,
+            now=now,
             force=os.getenv("NCMP_FORCE_RUN", "").lower() in ("1", "true", "yes"),
             current_integral=snapshot.total_integral,
             date_only=date_only,
@@ -98,6 +104,9 @@ def main():
         # 运行主程序
         bot = MusicPartnerBot(config, logger, session, progress)
         success = bot.run()
+        if success and date_only and os.getenv("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+                print("scored=true", file=output)
         
         # 处理执行结果
         end_message = "✅ 执行成功" if success else "❌ 执行失败"

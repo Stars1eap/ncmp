@@ -2,12 +2,17 @@ name: Auto Score
 
 on:
   schedule:
-    # UTC 22:00 对应次日北京时间 06:00。
-    - cron: '0 22 * * *'
+    # 北京时间 01:07、05:23、09:37、13:17、17:43、21:27，实际启动时间由 GitHub 决定。
+    - cron: '7 17 * * *'
+    - cron: '23 21 * * *'
+    - cron: '37 1 * * *'
+    - cron: '17 5 * * *'
+    - cron: '43 9 * * *'
+    - cron: '27 13 * * *'
   workflow_dispatch:
     inputs:
       force_run:
-        description: '忽略活跃日与补跑计划，仍检查 Cookie 和积分目标'
+        description: '忽略日期计划，仍检查每日去重、Cookie 和积分目标'
         required: false
         default: false
         type: boolean
@@ -18,6 +23,7 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+      actions: read
     concurrency:
       group: ncmp-auto-score
       cancel-in-progress: false
@@ -25,19 +31,30 @@ jobs:
     steps:
     - uses: actions/checkout@v4
     
+    - name: Check daily completion (Beijing time)
+      id: daily
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+      run: python3 src/utils/daily_check.py
+
     - name: Set up Python
+      if: steps.daily.outputs.completed == 'false'
       uses: actions/setup-python@v5
       with:
         python-version: '3.11'
         cache: pip
     
     - name: Install dependencies
+      if: steps.daily.outputs.completed == 'false'
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
     
     - name: Run script
+      id: score
+      if: steps.daily.outputs.completed == 'false'
       env:
+        NCMP_CHECKED_DAY: ${{ steps.daily.outputs.day }}
         NCMP_SCHEDULE_CRON: ${{ github.event.schedule }}
         MUSIC_U: ${{ secrets.MUSIC_U }}
         CSRF: ${{ secrets.CSRF }}
@@ -61,3 +78,16 @@ jobs:
         REQUEST_TIMEOUT: ${{ vars.REQUEST_TIMEOUT || '20' }}
         NCMP_FORCE_RUN: ${{ inputs.force_run || 'false' }}
       run: python main.py
+
+    - name: Write completion marker
+      if: steps.score.outputs.scored == 'true'
+      run: echo "${{ steps.daily.outputs.day }}" > "$RUNNER_TEMP/ncmp-day.txt"
+
+    - name: Publish daily completion
+      if: steps.score.outputs.scored == 'true'
+      uses: actions/upload-artifact@v7
+      with:
+        name: ncmp-score-${{ steps.daily.outputs.day }}
+        path: ${{ runner.temp }}/ncmp-day.txt
+        if-no-files-found: error
+        retention-days: 3
