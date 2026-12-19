@@ -23,7 +23,7 @@ class AutoScoreActionsTests(unittest.TestCase):
             "GITHUB_STEP_SUMMARY": str(self.summary),
             "GITHUB_OUTPUT": str(self.output),
             "GITHUB_EVENT_NAME": "schedule",
-            "NCMP_SCHEDULE_CRON": "7 17 * * *",
+            "NCMP_SCHEDULE_CRON": "0 17 * * *",
         }, clear=True).start()
         patch("main.CookieValidator.validate", return_value=(True, "OK")).start()
         self.snapshot = patch("main.PartnerProgress.get_snapshot").start()
@@ -37,8 +37,8 @@ class AutoScoreActionsTests(unittest.TestCase):
     def set_integral(self, total, day):
         self.snapshot.return_value = PartnerSnapshot("75", 1, day, day, total, total)
 
-    def test_scheduled_active_day_runs_at_first_beijing_check(self):
-        self.now = datetime(2026, 12, 8, 17, 7, tzinfo=timezone.utc)
+    def test_scheduled_active_day_runs_at_0100_beijing(self):
+        self.now = datetime(2026, 12, 8, 17, 0, tzinfo=timezone.utc)
         os.environ["NCMP_CHECKED_DAY"] = "2026-12-09"
         self.assertEqual(main.main(), 0)
         self.run_bot.assert_called_once_with()
@@ -46,7 +46,7 @@ class AutoScoreActionsTests(unittest.TestCase):
         self.assertIn("执行成功", summary)
         self.assertIn("命中活跃日", summary)
         self.assertIn("2026-12-09", summary)
-        self.assertIn("7 17 * * *", summary)
+        self.assertIn("0 17 * * *", summary)
 
     def test_only_successful_execution_marks_completion(self):
         self.run_bot.side_effect = [False, True]

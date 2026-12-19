@@ -2,13 +2,8 @@ name: Auto Score
 
 on:
   schedule:
-    # 北京时间 01:07、05:23、09:37、13:17、17:43、21:27，实际启动时间由 GitHub 决定。
-    - cron: '7 17 * * *'
-    - cron: '23 21 * * *'
-    - cron: '37 1 * * *'
-    - cron: '17 5 * * *'
-    - cron: '43 9 * * *'
-    - cron: '27 13 * * *'
+    # 每天北京时间 01:00（前一天 UTC 17:00），实际启动时间由 GitHub 决定。
+    - cron: '0 17 * * *'
   workflow_dispatch:
     inputs:
       force_run:
